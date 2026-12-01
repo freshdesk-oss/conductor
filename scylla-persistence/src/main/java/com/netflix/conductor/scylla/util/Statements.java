@@ -466,6 +466,30 @@ public class Statements {
     }
 
     /**
+     * Binds: start token (exclusive), end token (inclusive), row limit. Written as a string because
+     * QueryBuilder has no BYPASS CACHE (Scylla 3.1+).
+     *
+     * @return cql query statement to scan the workflow rows of the "workflows" table in a token
+     *     range
+     */
+    public String getScanWorkflowsStatement(boolean bypassCache) {
+        String token = String.format("token(%s,%s)", WORKFLOW_ID_KEY, SHARD_ID_KEY);
+        return String.format(
+                "SELECT %s,%s,%s,%s FROM %s.%s WHERE %s>? AND %s<=? AND %s='%s' LIMIT ? ALLOW FILTERING%s;",
+                token,
+                WORKFLOW_ID_KEY,
+                SHARD_ID_KEY,
+                PAYLOAD_KEY,
+                keyspace,
+                TABLE_WORKFLOWS,
+                token,
+                token,
+                ENTITY_KEY,
+                ENTITY_TYPE_WORKFLOW,
+                bypassCache ? " BYPASS CACHE" : "");
+    }
+
+    /**
      * @return cql query statement to retrieve all task ids for a given taskDefName with concurrent
      *     execution limit configured from the "task_def_limit" table
      */

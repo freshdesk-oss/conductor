@@ -25,11 +25,13 @@ import com.netflix.conductor.scylla.dao.ScyllaExecutionDAO;
 import com.netflix.conductor.scylla.dao.ScyllaMetadataDAO;
 import com.netflix.conductor.scylla.dao.ScyllaPollDataDAO;
 import com.netflix.conductor.scylla.dao.ScyllaRateLimitingDAO;
+import com.netflix.conductor.scylla.dao.ScyllaWorkflowScanDAO;
 import com.netflix.conductor.scylla.util.Statements;
 import com.netflix.conductor.dao.EventHandlerDAO;
 import com.netflix.conductor.dao.ExecutionDAO;
 import com.netflix.conductor.dao.MetadataDAO;
 import com.netflix.conductor.dao.RateLimitingDAO;
+import com.netflix.conductor.dao.WorkflowScanDAO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -131,5 +133,15 @@ public class ScyllaConfiguration {
     @Bean
     public RateLimitingDAO scyllaRateLimitingDAO() {
         return new ScyllaRateLimitingDAO();
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "conductor.migration.workflow-scan.enabled", havingValue = "true")
+    public WorkflowScanDAO scyllaWorkflowScanDAO(
+            Session session,
+            ObjectMapper objectMapper,
+            ScyllaProperties properties,
+            Statements statements) {
+        return new ScyllaWorkflowScanDAO(session, objectMapper, properties, statements);
     }
 }

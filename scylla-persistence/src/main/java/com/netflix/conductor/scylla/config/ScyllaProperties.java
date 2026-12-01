@@ -74,6 +74,28 @@ public class ScyllaProperties {
     @DurationUnit(ChronoUnit.SECONDS)
     private Duration eventExecutionPersistenceTtl = Duration.ZERO;
 
+    /** The consistency level to be used for the workflow scan */
+    private ConsistencyLevel scanConsistencyLevel = ConsistencyLevel.LOCAL_ONE;
+
+    /** Whether the workflow scan skips the row cache (BYPASS CACHE, Scylla 3.1+) */
+    private boolean scanBypassCache = true;
+
+    public ConsistencyLevel getScanConsistencyLevel() {
+        return scanConsistencyLevel;
+    }
+
+    public void setScanConsistencyLevel(ConsistencyLevel scanConsistencyLevel) {
+        this.scanConsistencyLevel = scanConsistencyLevel;
+    }
+
+    public boolean isScanBypassCache() {
+        return scanBypassCache;
+    }
+
+    public void setScanBypassCache(boolean scanBypassCache) {
+        this.scanBypassCache = scanBypassCache;
+    }
+
     public String getHostAddress() {
         return hostAddress;
     }
