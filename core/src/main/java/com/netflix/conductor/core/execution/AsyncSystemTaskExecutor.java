@@ -145,12 +145,6 @@ public class AsyncSystemTaskExecutor {
                 postponeQuietly(queueName, task);
                 return;
             }
-            LOGGER.info(
-                    "Attempting start claim for {}/{} workflow {} queue {}",
-                    task.getTaskType(),
-                    taskId,
-                    task.getWorkflowInstanceId(),
-                    queueName);
             if (!claimStart(taskId)) {
                 LOGGER.warn(
                         "Skipping start for {}/{} - another delivery is already starting this task",
@@ -162,16 +156,10 @@ public class AsyncSystemTaskExecutor {
                 // Re-read under the lock: the copy loaded above may predate another delivery's
                 // updateTask.
                 TaskModel current = loadTaskQuietly(taskId);
-                LOGGER.info(
-                        "Re-read under start lock for {}/{}: status in DB is {}",
-                        task.getTaskType(),
-                        taskId,
-                        current == null ? "NOT_FOUND" : current.getStatus());
                 if (current == null || current.getStatus() != TaskModel.Status.SCHEDULED) {
                     LOGGER.warn("Skipping start for {}/{} - task already started", task.getTaskType(), taskId);
                     return;
                 }
-                LOGGER.info("Starting {}/{} under start lock", task.getTaskType(), taskId);
                 run(systemTask, current, queueName);
                 LOGGER.info("Completed run of {}/{} under start lock", task.getTaskType(), taskId);
             } finally {
@@ -207,7 +195,6 @@ public class AsyncSystemTaskExecutor {
                 tasksStarting.remove(taskId);
                 return false;
             }
-            LOGGER.info("Acquired distributed start lock {}", START_LOCK_PREFIX + taskId);
         } else {
             LOGGER.info("Start claim granted for {} (JVM-local only, no distributed lock)", taskId);
         }
@@ -215,12 +202,17 @@ public class AsyncSystemTaskExecutor {
     }
 
     private void releaseStart(String taskId) {
-        if (startLock != null) {
-            startLock.releaseLock(START_LOCK_PREFIX + taskId);
-            LOGGER.info("Released distributed start lock {}", START_LOCK_PREFIX + taskId);
+        try {
+            if (startLock != null) {
+                startLock.releaseLock(START_LOCK_PREFIX + taskId);
+            }
+        } catch (Exception e) {
+            // Never let a failed unlock skip removing the local claim below, or later deliveries
+            // of this task would be denied "already starting in this JVM" until the pod restarts.
+            LOGGER.error("Failed to release distributed start lock for {}", taskId, e);
+        } finally {
+            tasksStarting.remove(taskId);
         }
-        tasksStarting.remove(taskId);
-        LOGGER.info("Released start claim for {}", taskId);
     }
 
     private void run(WorkflowSystemTask systemTask, TaskModel task, String queueName) {
